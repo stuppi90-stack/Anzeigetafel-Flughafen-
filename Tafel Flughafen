@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1, viewport-fit=cover" />
+  <title>BER Abflugtafel (MSFS)</title>
+  <style>
+    :root{
+      --bg:#050403;
+      --panel:#070604;
+      --line:#2a200f;
+
+      /* BER/DE classic amber LED */
+      --amber:#ffcc4d;
+      --amber2:#ffb300;
+
+      --muted:#b59a55;
+      --text:#ffe9b3;
+      --bad:#ff5d5d;
+      --info:#8ad4ff;
+
+      --radius:18px;
+      --font: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:var(--font);
+      background: radial-gradient(1200px 600px at 20% 0%, #191306 0%, var(--bg) 55%) fixed;
+      color:var(--text);
+      letter-spacing:.6px;
+    }
+    .wrap{max-width:1200px;margin:16px auto;padding:14px}
+    .board{
+      border:1px solid rgba(255,204,77,.18);
+      border-radius:var(--radius);
+      overflow:hidden;
+      background: linear-gradient(180deg, rgba(255,204,77,.06), rgba(0,0,0,.18));
+      box-shadow: 0 22px 70px rgba(0,0,0,.55);
+    }
+    .topbar{
+      display:flex;justify-content:space-between;align-items:center;gap:12px;
+      padding:14px 16px;
+      border-bottom:1px solid rgba(255,204,77,.16);
+      background: linear-gradient(90deg, rgba(255,204,77,.10), rgba(255,204,77,0));
+    }
+    .title{
+      display:flex;align-items:center;gap:10px;
+      font-weight:900;
+      text-transform:uppercase;
+      font-size:14px;
+      color: var(--amber);
+      text-shadow: 0 0 14px rgba(255,204,77,.18);
+    }
+    .pill{
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid rgba(255,204,77,.22);
+      background: rgba(255,204,77,.08);
+      color: var(--amber);
+      font-weight:900;
+      font-size:12px;
+    }
+    .clock{
+      display:flex;gap:14px;align-items:baseline;font-weight:900;
+    }
+    .clock .time{
+      color:var(--amber);
+      font-size:18px;
+      text-shadow: 0 0 18px rgba(255,204,77,.22);
+    }
+    .clock .date{
+      color:var(--muted);
+      font-size:12px;
+    }
+
+    /* Table */
+    table{width:100%;border-collapse:collapse;background:rgba(0,0,0,.18)}
+    thead th{
+      text-align:left;
+      font-size:12px;
+      color:var(--muted);
+      padding:12px 16px;
+      border-bottom:1px solid rgba(255,204,77,.14);
+      text-transform:uppercase;
+    }
+    tbody td{
+      padding:14px 16px;
+      border-bottom:1px solid rgba(42,32,15,.85);
+      font-size:18px;
+      vertical-align:middle;
+    }
+
+    /* BER LED effect */
+    .led{
+      color: var(--amber);
+      text-shadow:
+        0 0 10px rgba(255,204,77,.18),
+        0 0 22px rgba(255,179,0,.12);
+      font-weight:900;
+    }
+    .mono{font-variant-numeric: tabular-nums; font-feature-settings:"tnum" 1;}
+
+    .status{
+      display:inline-flex;align-items:center;gap:10px;
+      text-transform:uppercase;font-weight:900;white-space:nowrap;
+    }
+    .dot{
+      width:10px;height:10px;border-radius:50%;
+      box-shadow: 0 0 16px currentColor;
+      opacity:.95;
+    }
+    .ok{color:var(--amber)}
+    .warn{color:var(--amber2)}
+    .bad{color:var(--bad)}
+    .info{color:var(--info)}
+    .ok .dot{background:var(--amber)}
+    .warn .dot{background:var(--amber2)}
+    .bad .dot{background:var(--bad)}
+    .info .dot{background:var(--info)}
+
+    /* Scroll viewport */
+    .scroll-viewport{
+      max-height: 58vh;               /* Auto-Scroll area */
+      overflow: hidden;               /* hide scrollbar for realism */
+      position: relative;
+    }
+    .scroll-inner{ will-change: transform; }
+
+    /* Ticker */
+    .ticker{
+      display:flex;gap:14px;
+      padding:10px 16px;
+      color:var(--muted);
+      background: rgba(0,0,0,.28);
+      border-top:1px solid rgba(255,204,77,.16);
+      overflow:hidden;
+      position:relative;
+    }
+    .ticker span{
+      white-space:nowrap;
+      animation: scroll 22s linear infinite;
+    }
+    @keyframes scroll{from{transform:translateX(0)} to{transform:translateX(-50%)}}
+
+    /* Editor */
+    details.editor{
+      border-top:1px solid rgba(255,204,77,.16);
+      background: rgba(0,0,0,.22);
+    }
+    details.editor > summary{
+      cursor:pointer;
+      list-style:none;
+      padding:12px 16px;
+      font-weight:900;
+      color:var(--muted);
+      text-transform:uppercase;
+      letter-spacing:.7px;
+      user-select:none;
+    }
+    details.editor > summary::-webkit-details-marker{display:none}
+    .panel{
+      padding:14px 16px 16px;
+      border-top:1px solid rgba(255,204,77,.10);
+    }
+    .grid{
+      display:grid;
+      grid-template-columns: 1.1fr 2fr 1.3fr .8fr 1.4fr auto;
+      gap:10px;
+      align-items:end;
+    }
+    label{
+      display:block;
+      font-size:11px;
+      color:var(--muted);
+      font-weight:900;
+      margin:0 0 6px;
+      text-transform:uppercase;
+      letter-spacing:.7px;
+    }
+    input, select{
+      width:100%;
+      padding:11px 12px;
+      border-radius:12px;
+      border:1px solid rgba(255,204,77,.18);
+      background:#070604;
+      color:var(--text);
+      outline:none;
+      font-family:var(--font);
+      font-size:14px;
+    }
+    input:focus, select:focus{
+      border-color: rgba(255,204,77,.40);
+      box-shadow: 0 0 0 4px rgba(255,204,77,.10);
+    }
+    .btn{
+      padding:11px 12px;
+      border-radius:12px;
+      border:1px solid rgba(255,204,77,.18);
+      background: rgba(255,204,77,.08);
+      color: var(--text);
+      font-weight:900;
+      cursor:pointer;
+      user-select:none;
+    }
+    .btn:hover{background: rgba(255,204,77,.12)}
+    .btn.primary{
+      background: rgba(255,204,77,.14);
+      border-color: rgba(255,204,77,.30);
+      color: var(--amber);
+    }
+    .btn.danger{
+      background: rgba(255,93,93,.10);
+      border-color: rgba(255,93,93,.30);
+      color: var(--bad);
+    }
+    .btn.small{padding:8px 10px;border-radius:10px;font-size:12px}
+    .actions-col{width:1%;white-space:nowrap;text-align:right}
+    .action-group{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+
+    .tools{
+      display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;
+      margin-top:12px;padding-top:12px;border-top:1px dashed rgba(255,204,77,.18);
+    }
+    .hint{color:var(--muted);font-size:12px;font-weight:900}
+
+    @media (max-width: 1100px){
+      .grid{grid-template-columns:1fr 1fr; }
+      .grid .wide{grid-column:1/-1}
+    }
+    @media (max-width: 720px){
+      thead{display:none}
+      table, tbody, tr, td{display:block;width:100%}
+      tbody tr{border-bottom:1px solid rgba(42,32,15,.85)}
+      tbody td{border-bottom:none;padding:10px 16px}
+      tbody td::before{
+        content:attr(data-label);
+        display:block;
+        color:var(--muted);
+        font-size:11px;
+        margin-bottom:6px;
+        text-transform:uppercase;
+        letter-spacing:.7px;
+        font-weight:900;
+      }
+      .actions-col{padding-top:6px}
+      .scroll-viewport{max-height: 62vh;}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="board">
+      <div class="topbar">
+        <div class="title">
+          <span class="pill">BER</span>
+          <span>Abflug</span>
+        </div>
+        <div class="clock">
+          <div class="time mono" id="time">--:--</div>
+          <div class="date mono" id="date">--.--.----</div>
+        </div>
+      </div>
+
+      <!-- Auto-scroll viewport -->
+      <div class="scroll-viewport" id="viewport">
+        <div class="scroll-inner" id="inner">
+          <table aria-label="Abflugtafel">
+            <thead>
+              <tr>
+                <th>Flugnummer</th>
+                <th>Zielort</th>
+                <th>Status</th>
+                <th>Gate</th>
+                <th class="actions-col">Aktion</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="ticker" aria-hidden="true">
+        <span class="mono" id="ticker1">Hinweis: Boarding schließt 15 Minuten vor Abflug • Bitte Ausweis bereithalten • </span>
+        <span class="mono" id="ticker2"></span>
+      </div>
+
+      <details class="editor" open>
+        <summary>Editor öffnen/schließen</summary>
+        <div class="panel">
+          <div class="grid">
+            <div>
+              <label for="flight">Flugnummer</label>
+              <input id="flight" placeholder="z. B. BER123 / DLH2AB" />
+            </div>
+            <div class="wide">
+              <label for="dest">Zielort</label>
+              <input id="dest" placeholder="z. B. München (MUC)" />
+            </div>
+            <div>
+              <label for="statusPreset">Status (Preset)</label>
+              <select id="statusPreset">
+                <option value="ok|Pünktlich">Pünktlich</option>
+                <option value="info|Boarding">Boarding</option>
+                <option value="warn|Verspätet">Verspätet</option>
+                <option value="warn|Letzter Aufruf">Letzter Aufruf</option>
+                <option value="info|Gate geändert">Gate geändert</option>
+                <option value="bad|Abgesagt">Abgesagt</option>
+              </select>
+            </div>
+            <div>
+              <label for="gate">Gate</label>
+              <input id="gate" class="mono" placeholder="z. B. A12" />
+            </div>
+            <div class="wide">
+              <label for="statusText">Status Text (frei)</label>
+              <input id="statusText" placeholder="z. B. Verspätet 25 Min." />
+            </div>
+            <div class="wide" style="display:flex; gap:10px; flex-wrap:wrap">
+              <button class="btn primary" id="addBtn">+ Hinzufügen</button>
+              <button class="btn" id="clearInputs">Felder leeren</button>
+              <button class="btn" id="toggleScroll">Auto-Scroll: AN</button>
+            </div>
+          </div>
+
+          <div class="tools">
+            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center">
+              <span class="hint">Speichert automatisch im iPhone-Browser.</span>
+              <button class="btn" id="demoBtn">Demo laden</button>
+              <button class="btn danger" id="wipeBtn">Alles löschen</button>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center">
+              <button class="btn" id="exportJson">Export JSON</button>
+              <button class="btn" id="importJson">Import JSON</button>
+              <input id="file" type="file" accept="application/json" style="display:none" />
+              <button class="btn" id="exportCsv">Export CSV</button>
+            </div>
+          </div>
+
+        </div>
+      </details>
+    </div>
+  </div>
+
+<script>
+  const STORAGE_KEY = "msfs_ber_tafel_v1";
+
+  const DEMO = [
+    { flight:"BER123",  dest:"Hamburg (HAM)",    level:"ok",   statusText:"Pünktlich", gate:"A12" },
+    { flight:"DLH2AB",  dest:"Frankfurt (FRA)",  level:"info", statusText:"Boarding",  gate:"B05" },
+    { flight:"RYR3051", dest:"Palma (PMI)",      level:"warn", statusText:"Verspätet 20 Min.", gate:"C08" },
+    { flight:"EZY7QX",  dest:"London (LGW)",     level:"warn", statusText:"Letzter Aufruf", gate:"D12" },
+    { flight:"AFR783",  dest:"Paris (CDG)",      level:"bad",  statusText:"Abgesagt", gate:"B11" }
+  ];
+
+  let flights = load() ?? structuredClone(DEMO);
+
+  const $rows = document.getElementById("rows");
+  const $flight = document.getElementById("flight");
+  const $dest = document.getElementById("dest");
+  const $gate = document.getElementById("gate");
+  const $statusPreset = document.getElementById("statusPreset");
+  const $statusText = document.getElementById("statusText");
+
+  // Auto-scroll state
+  let autoScroll = true;
+  let scrollPos = 0;
+  let scrollDir = 1;
+  let rafId = null;
+
+  const viewport = document.getElementById("viewport");
+
+  function escapeHtml(s){
+    return String(s ?? "")
+      .replaceAll("&","&amp;").replaceAll("<","&lt;")
+      .replaceAll(">","&gt;").replaceAll('"',"&quot;")
+      .replaceAll("'","&#039;");
+  }
+
+  function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(flights)); }
+  function load(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(!raw) return null;
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : null;
+    }catch{ return null; }
+  }
+
+  function statusHTML(level, text){
+    return `<span class="status ${level}">
+      <span class="dot"></span>
+      <span class="led">${escapeHtml(text)}</span>
+    </span>`;
+  }
+
+  function render(){
+    $rows.innerHTML = flights.map((f, i) => `
+      <tr>
+        <td class="mono led" data-label="Flugnummer">${escapeHtml(f.flight)}</td>
+        <td class="led" data-label="Zielort">${escapeHtml(f.dest)}</td>
+        <td data-label="Status">${statusHTML(f.level, f.statusText)}</td>
+        <td class="mono led" data-label="Gate">${escapeHtml(f.gate)}</td>
+        <td class="actions-col" data-label="Aktion">
+          <div class="action-group">
+            <button class="btn small" onclick="editRow(${i})">Bearbeiten</button>
+            <button class="btn small" onclick="moveRow(${i},-1)">↑</button>
+            <button class="btn small" onclick="moveRow(${i}, 1)">↓</button>
+            <button class="btn small danger" onclick="delRow(${i})">Löschen</button>
+          </div>
+        </td>
+      </tr>
+    `).join("");
+    save();
+    // re-evaluate scrolling when content changes
+    scrollPos = 0; scrollDir = 1;
+  }
+
+  function clearInputs(){
+    $flight.value = "";
+    $dest.value = "";
+    $gate.value = "";
+    $statusPreset.value = "ok|Pünktlich";
+    $statusText.value = "";
+    $flight.focus();
+  }
+
+  function addRow(){
+    const flight = $flight.value.trim();
+    const dest = $dest.value.trim();
+    const gate = $gate.value.trim();
+    const [level, presetText] = $statusPreset.value.split("|");
+    const statusText = ($statusText.value.trim() || presetText);
+
+    if(!flight || !dest || !gate){
+      alert("Bitte Flugnummer, Zielort und Gate ausfüllen.");
+      return;
+    }
+    flights.unshift({ flight, dest, level, statusText, gate });
+    render();
+    clearInputs();
+  }
+
+  window.delRow = function(i){
+    if(!confirm("Eintrag löschen?")) return;
+    flights.splice(i,1);
+    render();
+  }
+  window.moveRow = function(i, d){
+    const j = i + d;
+    if(j < 0 || j >= flights.length) return;
+    [flights[i], flights[j]] = [flights[j], flights[i]];
+    render();
+  }
+
+  window.editRow = function(i){
+    const f = flights[i];
+    const tr = $rows.children[i];
+    tr.innerHTML = `
+      <td data-label="Flugnummer"><input id="e_f" class="mono" value="${escapeHtml(f.flight)}"></td>
+      <td data-label="Zielort"><input id="e_d" value="${escapeHtml(f.dest)}"></td>
+      <td data-label="Status">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <select id="e_l">
+            <option value="ok" ${f.level==="ok"?"selected":""}>Pünktlich</option>
+            <option value="info" ${f.level==="info"?"selected":""}>Info</option>
+            <option value="warn" ${f.level==="warn"?"selected":""}>Warnung</option>
+            <option value="bad" ${f.level==="bad"?"selected":""}>Abgesagt</option>
+          </select>
+          <input id="e_s" value="${escapeHtml(f.statusText)}" placeholder="z. B. Verspätet 15 Min.">
+        </div>
+      </td>
+      <td data-label="Gate"><input id="e_g" class="mono" value="${escapeHtml(f.gate)}"></td>
+      <td class="actions-col" data-label="Aktion">
+        <div class="action-group">
+          <button class="btn small primary" onclick="applyEdit(${i})">Speichern</button>
+          <button class="btn small" onclick="render()">Abbrechen</button>
+        </div>
+      </td>
+    `;
+  }
+
+  window.applyEdit = function(i){
+    const flight = document.getElementById("e_f").value.trim();
+    const dest = document.getElementById("e_d").value.trim();
+    const level = document.getElementById("e_l").value;
+    const statusText = document.getElementById("e_s").value.trim();
+    const gate = document.getElementById("e_g").value.trim();
+    if(!flight || !dest || !statusText || !gate){
+      alert("Bitte alle Felder ausfüllen.");
+      return;
+    }
+    flights[i] = { flight, dest, level, statusText, gate };
+    render();
+  }
+
+  // Export/Import
+  function download(name, text, mime){
+    const blob = new Blob([text], {type: mime || "text/plain;charset=utf-8"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  document.getElementById("exportJson").addEventListener("click", () => {
+    download("msfs-ber-tafel.json", JSON.stringify(flights, null, 2), "application/json");
+  });
+
+  document.getElementById("exportCsv").addEventListener("click", () => {
+    const header = ["Flugnummer","Zielort","Status","Gate"];
+    const lines = [header.join(";")].concat(
+      flights.map(f => [f.flight,f.dest,f.statusText,f.gate].map(v => `"${String(v).replaceAll('"','""')}"`).join(";"))
+    );
+    download("msfs-ber-tafel.csv", lines.join("\n"), "text/csv;charset=utf-8");
+  });
+
+  const $file = document.getElementById("file");
+  document.getElementById("importJson").addEventListener("click", () => $file.click());
+  $file.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if(!file) return;
+    try{
+      const txt = await file.text();
+      const parsed = JSON.parse(txt);
+      if(!Array.isArray(parsed)) throw new Error("Ungültiges JSON");
+      flights = parsed.map(x => ({
+        flight: String(x.flight??"").trim(),
+        dest: String(x.dest??"").trim(),
+        level: ["ok","warn","bad","info"].includes(x.level) ? x.level : "info",
+        statusText: String(x.statusText??"").trim(),
+        gate: String(x.gate??"").trim(),
+      })).filter(x => x.flight && x.dest && x.statusText && x.gate);
+      if(!flights.length) throw new Error("Keine gültigen Einträge");
+      render();
+    }catch(err){
+      alert("Import fehlgeschlagen: " + (err?.message || err));
+    }finally{
+      e.target.value = "";
+    }
+  });
+
+  // Buttons
+  document.getElementById("addBtn").addEventListener("click", addRow);
+  document.getElementById("clearInputs").addEventListener("click", clearInputs);
+  document.getElementById("demoBtn").addEventListener("click", () => {
+    if(!confirm("Demo laden (überschreibt aktuelle Liste)?")) return;
+    flights = structuredClone(DEMO);
+    render();
+  });
+  document.getElementById("wipeBtn").addEventListener("click", () => {
+    if(!confirm("Alles löschen?")) return;
+    flights = [];
+    render();
+  });
+
+  // Clock
+  function pad(n){ return String(n).padStart(2,"0"); }
+  function tick(){
+    const d = new Date();
+    document.getElementById("time").textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    document.getElementById("date").textContent = `${pad(d.getDate())}.${pad(d.getMonth()+1)}.${d.getFullYear()}`;
+  }
+  tick(); setInterval(tick, 1000);
+
+  // Ticker duplicate
+  const t1 = document.getElementById("ticker1");
+  document.getElementById("ticker2").textContent = t1.textContent + " ".repeat(12) + t1.textContent;
+
+  // Auto-scroll engine (smooth ping-pong)
+  function step(){
+    if(!autoScroll){ rafId = requestAnimationFrame(step); return; }
+
+    const maxScroll = viewport.scrollHeight - viewport.clientHeight;
+    if(maxScroll <= 2){
+      viewport.scrollTop = 0;
+      rafId = requestAnimationFrame(step);
+      return;
+    }
+
+    // speed in px/frame; tweak for realism
+    const speed = 0.35;
+
+    scrollPos += speed * scrollDir;
+    if(scrollPos >= maxScroll){ scrollPos = maxScroll; scrollDir = -1; }
+    if(scrollPos <= 0){ scrollPos = 0; scrollDir = 1; }
+
+    viewport.scrollTop = scrollPos;
+    rafId = requestAnimationFrame(step);
+  }
+  rafId = requestAnimationFrame(step);
+
+  // Pause autoscroll while touching/scrolling manually (iPhone friendly)
+  let pauseTimer = null;
+  function pauseAuto(ms=2500){
+    autoScroll = false;
+    document.getElementById("toggleScroll").textContent = "Auto-Scroll: AUS";
+    clearTimeout(pauseTimer);
+    pauseTimer = setTimeout(()=> {
+      autoScroll = true;
+      document.getElementById("toggleScroll").textContent = "Auto-Scroll: AN";
+    }, ms);
+  }
+  viewport.addEventListener("touchstart", ()=> pauseAuto(4000), {passive:true});
+  viewport.addEventListener("wheel", ()=> pauseAuto(4000), {passive:true});
+
+  // Toggle button (manual)
+  document.getElementById("toggleScroll").addEventListener("click", () => {
+    autoScroll = !autoScroll;
+    document.getElementById("toggleScroll").textContent = autoScroll ? "Auto-Scroll: AN" : "Auto-Scroll: AUS";
+  });
+
+  // Enter = add
+  [$flight,$dest,$gate,$statusText].forEach(el => el.addEventListener("keydown", (e)=>{
+    if(e.key === "Enter") addRow();
+  }));
+
+  render();
+</script>
+</body>
+</html>
